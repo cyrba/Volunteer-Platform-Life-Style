@@ -13,24 +13,22 @@ on:
       - frontend-code
     paths:
       - 'frontend/playwright-reports/local/**'
+      - '.github/workflows/staging-tests.yml'
+      - '.github/scripts/deploy-pages.mjs'
 
 concurrency:
   group: playwright-report
   cancel-in-progress: false
 
 jobs:
-  staging-tests:
+  tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     permissions:
       contents: read
-      actions: read
-      pages: write
-      id-token: write
 
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      pages_ready: ${{ steps.prepare_pages.outputs.ready }}
 
     env:
       TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
@@ -42,12 +40,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.ref || github.ref }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -69,13 +67,14 @@ jobs:
 
       - name: Upload staging report artifact
         if: always() && hashFiles('frontend/playwright-reports/staging/index.html') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-staging-report
           path: frontend/playwright-reports/staging
           if-no-files-found: error
 
       - name: Prepare Pages artifact
+        id: prepare_pages
         if: always() && hashFiles('frontend/playwright-reports/staging/index.html') != ''
         run: |
           mkdir -p public/local public/staging
@@ -83,20 +82,48 @@ jobs:
             cp -r frontend/playwright-reports/local/. public/local/
           fi
           cp -r frontend/playwright-reports/staging/. public/staging/
+          echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - name: Upload Pages artifact
-        if: always() && hashFiles('frontend/playwright-reports/staging/index.html') != ''
-        uses: actions/upload-pages-artifact@v3
+        if: steps.prepare_pages.outcome == 'success'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: public
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        if: always() && hashFiles('frontend/playwright-reports/staging/index.html') != ''
-        uses: actions/deploy-pages@v4
 
       - name: Fail if staging tests failed
         if: steps.staging_tests.outcome == 'failure'
         run: |
-          echo "Staging tests failed. See the published report for details."
+          echo "Staging tests failed. See the staged report artifact for details."
           exit 1
+
+  deploy:
+    needs: tests
+    if: always() && needs.tests.outputs.pages_ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/deploy-pages.mjs
