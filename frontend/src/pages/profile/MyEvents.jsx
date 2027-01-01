@@ -98,12 +98,17 @@ function MyEvents({ profile, refreshing = false, onOpenEvent }) {
                 Мои мероприятия
             </h2>
 
-            <div className="my-events-wrapper">
+            <div
+                className={`my-events-wrapper ${
+                    events.length === 0 ? 'my-events-wrapper-empty' : ''
+                }`}
+            >
                 <button
                     className={`events-arrow events-arrow-left ${
                         showArrows && canGoPrev ? '' : 'my-events-arrow-hidden'
                     }`}
                     type="button"
+                    disabled={!showArrows || !canGoPrev}
                     aria-label="Предыдущие мероприятия"
                     onClick={() => setPage(current => Math.max(0, current - 1))}
                 >
@@ -117,9 +122,51 @@ function MyEvents({ profile, refreshing = false, onOpenEvent }) {
                         style={{ transform: `translateX(-${offset}px)` }}
                     >
                         {events.length === 0 ? (
-                            <p className="my-events-empty">
-                                Вы пока не записаны ни на одно мероприятие.
-                            </p>
+                            <>
+                                <div
+                                    className="my-event-item my-event-placeholder"
+                                    aria-hidden="true"
+                                >
+                                    <div className="event-card2">
+                                        <div className="card-image-wrap"></div>
+                                        <div className="card-content">
+                                            <span className="card-date2">
+                                                00.00.0000
+                                            </span>
+                                            <h3 className="card-title">
+                                                Мероприятие
+                                            </h3>
+                                            <p className="card-text">
+                                                Описание мероприятия
+                                            </p>
+                                            <div className="card-separator"></div>
+                                            <div className="card-geo">
+                                                <img
+                                                    src="images/geolock.svg"
+                                                    alt=""
+                                                    className="geo-icon"
+                                                />
+                                                <span>Место проведения</span>
+                                            </div>
+                                            <button
+                                                className="card-btn"
+                                                type="button"
+                                                tabIndex={-1}
+                                            >
+                                                Подробнее
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className="my-event-status status-active">
+                                        <span className="my-event-status-text">
+                                            Активно
+                                        </span>
+                                    </div>
+                                </div>
+                                <p className="my-events-empty">
+                                    Вы пока не записаны ни на одно мероприятие.
+                                </p>
+                            </>
                         ) : (
                             events.map(event => (
                                 <EventCard
@@ -138,6 +185,7 @@ function MyEvents({ profile, refreshing = false, onOpenEvent }) {
                         showArrows && canGoNext ? '' : 'my-events-arrow-hidden'
                     }`}
                     type="button"
+                    disabled={!showArrows || !canGoNext}
                     aria-label="Следующие мероприятия"
                     onClick={() => setPage(current => Math.min(maxPage, current + 1))}
                 >
