@@ -12,6 +12,9 @@ const PGUSER = process.env.PGUSER || 'postgres';
 const PGPASSWORD = process.env.PGPASSWORD || '';
 const PGDATABASE = process.env.PGDATABASE || 'volunteer';
 
+const testEventIds = [];
+const testUserEmails = [];
+
 function query(sql) {
     return execFileSync(
         PSQL_BIN,
@@ -33,6 +36,43 @@ function query(sql) {
 
 function escapeSql(value) {
     return String(value).replace(/'/g, "''");
+}
+
+function cleanupTestData({ eventIds = [], userEmails = [] } = {}) {
+    const ids = eventIds.map(Number).filter(Number.isFinite);
+    const emails = userEmails.filter(Boolean).map(escapeSql);
+
+    if (ids.length === 0 && emails.length === 0) return;
+
+    const conditions = [];
+    const eventCondition = ids.length > 0
+        ? `event_id IN (${ids.join(', ')})`
+        : null;
+    const userIdCondition = emails.length > 0
+        ? `user_id IN (SELECT id FROM users WHERE email IN (${emails.map(email => `'${email}'`).join(', ')}))`
+        : null;
+
+    if (eventCondition) conditions.push(eventCondition);
+    if (userIdCondition) conditions.push(userIdCondition);
+
+    const childCondition = conditions.join(' OR ');
+    const statements = [
+        `DELETE FROM event_reminders WHERE ${childCondition};`,
+        `DELETE FROM event_participants WHERE ${childCondition};`,
+        `DELETE FROM points_transaction WHERE ${childCondition};`,
+    ];
+
+    if (ids.length > 0) {
+        statements.push(`DELETE FROM events WHERE id IN (${ids.join(', ')});`);
+    }
+
+    if (emails.length > 0) {
+        statements.push(
+            `DELETE FROM users WHERE email IN (${emails.map(email => `'${email}'`).join(', ')});`
+        );
+    }
+
+    query(statements.join('\n'));
 }
 
 function seedEvent({
@@ -69,10 +109,10 @@ function seedEvent({
         RETURNING id;
     `);
 
-    return {
-        id: Number(row.split(/\s+/)[0]),
-        title,
-    };
+    const id = Number(row.split(/\s+/)[0]);
+    testEventIds.push(id);
+
+    return { id, title };
 }
 
 async function registerAndLogin(request) {
@@ -84,6 +124,7 @@ async function registerAndLogin(request) {
     });
 
     expect(registerResponse.ok(), await registerResponse.text()).toBeTruthy();
+    testUserEmails.push(email);
 
     const loginResponse = await request.post(`${API_URL}/api/auth/login`, {
         data: { email, password },
@@ -115,6 +156,18 @@ async function loginInBrowser(context, user) {
     ]);
 }
 
+test.beforeEach(() => {
+    testEventIds.length = 0;
+    testUserEmails.length = 0;
+});
+
+test.afterEach(() => {
+    cleanupTestData({
+        eventIds: testEventIds.splice(0),
+        userEmails: testUserEmails.splice(0),
+    });
+});
+
 test('критический путь: вход → каталог → запись → ЛК → отмена', async ({
     page,
     context,
@@ -125,13 +178,13 @@ test('критический путь: вход → каталог → запи�
 
     await loginInBrowser(context, user);
 
-    await page.goto('/lk.html', { waitUntil: 'domcontentloaded' });
+    await page.goto('/lk/', { waitUntil: 'domcontentloaded' });
 
     await expect(page.locator('.profile-name')).toBeVisible();
     await expect(page.locator('.profile-info')).toContainText(user.email);
     await expect(page.locator('.my-events-empty')).toBeVisible();
 
-    await page.goto('/events.html', { waitUntil: 'domcontentloaded' });
+    await page.goto('/events/', { waitUntil: 'domcontentloaded' });
 
     const catalogCard = page
         .locator('.event-card2', { hasText: event.title })
@@ -149,7 +202,7 @@ test('критический путь: вход → каталог → запи�
     await joinButton.click();
     await expect(joinButton).toContainText(/Отменить запись/, { timeout: 10000 });
 
-    await page.goto('/lk.html', { waitUntil: 'domcontentloaded' });
+    await page.goto('/lk/', { waitUntil: 'domcontentloaded' });
 
     const myCard = page
         .locator('.my-event-item', { hasText: event.title })
@@ -294,7 +347,7 @@ test('критический путь: гость — каталог и поис
 }) => {
     const event = seedEvent({ maxParticipants: 5 });
 
-    await page.goto('/events.html', { waitUntil: 'domcontentloaded' });
+    await page.goto('/events/', { waitUntil: 'domcontentloaded' });
 
     const searchInput = page.locator('#searchInput');
 
@@ -335,7 +388,7 @@ test('критический путь: гость — каталог и поис
 
     // Внешний TPU OAuth в локальном стенде недоступен — проверяем только
     // факт перенаправления гостя из ЛК на страницу авторизации.
-    await context.route('https://voltpu.ru/**', route =>
+    await context.route(`${API_URL}/api/auth/tpu`, route =>
         route.fulfill({
             status: 200,
             contentType: 'text/html; charset=utf-8',
@@ -343,9 +396,9 @@ test('критический путь: гость — каталог и поис
         })
     );
 
-    await page.goto('/lk.html', { waitUntil: 'domcontentloaded' });
+    await page.goto('/lk/', { waitUntil: 'domcontentloaded' });
 
-    await expect(page).toHaveURL('https://voltpu.ru/api/auth/tpu', {
+    await expect(page).toHaveURL(`${API_URL}/api/auth/tpu`, {
         timeout: 15000,
     });
 });

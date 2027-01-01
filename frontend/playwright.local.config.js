@@ -14,6 +14,6 @@ export default defineConfig({
     },
     reporter: [
         ['list'],
-        ['html', { outputFolder: 'playwright-report-local', open: 'never' }],
+        ['html', { outputFolder: 'playwright-reports/local', open: 'never' }],
     ],
 });
