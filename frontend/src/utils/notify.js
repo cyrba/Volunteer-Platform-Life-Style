@@ -1,3 +1,14 @@
+import { trapFocus } from './focusTrap.js';
+
+let activeDialogCleanup = null;
+
+function closeActiveDialog() {
+    if (!activeDialogCleanup) return;
+
+    const cleanup = activeDialogCleanup;
+    activeDialogCleanup = null;
+    cleanup();
+}
 
 export function showNotice({
     text,
@@ -5,17 +16,22 @@ export function showNotice({
     timeLabel = '',
     onClose
 } = {}) {
-    document.querySelector('.notice-overlay')?.remove();
+    closeActiveDialog();
 
+    const previouslyFocused = document.activeElement;
     const overlay = document.createElement('div');
     overlay.className = 'notice-overlay';
 
     const card = document.createElement('div');
     card.className = 'notice-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
 
     const message = document.createElement('p');
     message.className = 'notice-text';
+    message.id = 'notice-message';
     message.textContent = text || '';
+    card.setAttribute('aria-labelledby', 'notice-message');
 
     if (eventTitle) {
         message.appendChild(document.createElement('br'));
@@ -52,7 +68,16 @@ export function showNotice({
 
     function close() {
         document.removeEventListener('keydown', onKeyDown);
+
+        if (activeDialogCleanup === close) {
+            activeDialogCleanup = null;
+        }
+
         overlay.remove();
+
+        if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
+            previouslyFocused.focus();
+        }
 
         if (typeof onClose === 'function') {
             onClose();
@@ -60,6 +85,11 @@ export function showNotice({
     }
 
     function onKeyDown(event) {
+        if (event.key === 'Tab') {
+            trapFocus(event, card);
+            return;
+        }
+
         if (event.key === 'Escape' || event.key === 'Enter') {
             event.preventDefault();
             close();
@@ -72,6 +102,7 @@ export function showNotice({
         if (event.target === overlay) close();
     });
 
+    activeDialogCleanup = close;
     document.addEventListener('keydown', onKeyDown);
     okButton.focus();
 }
@@ -81,18 +112,23 @@ export function showConfirm({
     text,
     eventTitle = ''
 } = {}) {
-    document.querySelector('.notice-overlay')?.remove();
+    closeActiveDialog();
 
     return new Promise(resolve => {
+        const previouslyFocused = document.activeElement;
         const overlay = document.createElement('div');
         overlay.className = 'notice-overlay';
 
         const card = document.createElement('div');
         card.className = 'notice-card';
+        card.setAttribute('role', 'alertdialog');
+        card.setAttribute('aria-modal', 'true');
 
         const message = document.createElement('p');
         message.className = 'notice-text';
+        message.id = 'confirm-message';
         message.textContent = text || '';
+        card.setAttribute('aria-labelledby', 'confirm-message');
 
         if (eventTitle) {
             message.appendChild(document.createElement('br'));
@@ -124,16 +160,35 @@ export function showConfirm({
 
         let closed = false;
 
+        function cleanup() {
+            close(false);
+        }
+
         function close(result) {
             if (closed) return;
             closed = true;
 
             document.removeEventListener('keydown', onKeyDown);
+
+            if (activeDialogCleanup === cleanup) {
+                activeDialogCleanup = null;
+            }
+
             overlay.remove();
+
+            if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
+                previouslyFocused.focus();
+            }
+
             resolve(result);
         }
 
         function onKeyDown(event) {
+            if (event.key === 'Tab') {
+                trapFocus(event, card);
+                return;
+            }
+
             if (event.key === 'Escape') {
                 event.preventDefault();
                 close(false);
@@ -152,6 +207,7 @@ export function showConfirm({
             if (event.target === overlay) close(false);
         });
 
+        activeDialogCleanup = cleanup;
         document.addEventListener('keydown', onKeyDown);
         cancelButton.focus();
     });
