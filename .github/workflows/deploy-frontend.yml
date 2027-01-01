@@ -7,6 +7,9 @@ on:
       - frontend-code
     paths:
       - 'frontend/**'
+      - '!frontend/tests/**'
+      - '!frontend/playwright-reports/**'
+      - '!frontend/playwright*.config.js'
       - '.github/workflows/deploy-frontend.yml'
 
 concurrency:
@@ -38,12 +41,6 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
-
-      # Копируем статические ресурсы в сборку
-      - name: Copy frontend assets
-        run: |
-          cp -R frontend/images frontend/dist/
-          cp -R frontend/fonts frontend/dist/
 
       # Создаём архив сборки
       - name: Archive frontend

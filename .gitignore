@@ -19,8 +19,8 @@ node_modules/
 /frontend/.vite/
 
 # Playwright
-/frontend/playwright-report-staging/
 /frontend/test-results/
+/frontend/playwright-reports/staging/
 
 # Логи
 npm-debug.log*
