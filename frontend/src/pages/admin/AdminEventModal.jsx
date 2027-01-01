@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { showConfirm, showNotice } from '../../utils/notify.js';
 
 import {
@@ -16,8 +15,11 @@ import {
     cropPreviewPhoto,
 } from '../../utils/photoProcessing.js';
 import AdminParticipants from './AdminParticipants.jsx';
+import { redirectToHome } from '../../utils/navigation.js';
+import Modal from '../../components/ui/Modal.jsx';
+import ModalCloseButton from '../../components/ui/ModalCloseButton.jsx';
+import EventPreviewCard from '../../components/events/EventPreviewCard.jsx';
 
-const LOGIN_URL = 'https://voltpu.ru/api/auth/tpu';
 const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 // Временно: минимальная длительность мероприятия — 3 минуты (0.05 часа).
 const MIN_DURATION_HOURS = 0.05;
@@ -79,6 +81,7 @@ function AdminEventModal({
     const photoInputRef = useRef(null);
     const photoWrapRef = useRef(null);
     const previewPhotoRef = useRef(null);
+    const closeButtonRef = useRef(null);
     const dragStateRef = useRef(null);
     const objectUrlRef = useRef(null);
 
@@ -290,10 +293,7 @@ function AdminEventModal({
 
             if (!authResult?.profile) {
                 setSaving(false);
-                showNotice({
-                    text: 'Необходимо авторизоваться!',
-                    onClose: () => { window.location.href = LOGIN_URL; },
-                });
+                redirectToHome();
                 return;
             }
 
@@ -317,6 +317,17 @@ function AdminEventModal({
         } catch (error) {
             setSaving(false);
             console.error('Ошибка сохранения мероприятия:', error);
+
+            if (error?.status === 401) {
+                redirectToHome();
+                return;
+            }
+
+            if (error?.status === 403) {
+                showNotice({ text: 'Недостаточно прав для изменения мероприятия.' });
+                return;
+            }
+
             showNotice({ text: 'Не удалось сохранить мероприятие. Проверь консоль.' });
         }
     }
@@ -337,10 +348,7 @@ function AdminEventModal({
 
             if (!authResult?.profile) {
                 setDeleting(false);
-                showNotice({
-                    text: 'Необходимо авторизоваться!',
-                    onClose: () => { window.location.href = LOGIN_URL; },
-                });
+                redirectToHome();
                 return;
             }
 
@@ -352,6 +360,17 @@ function AdminEventModal({
         } catch (error) {
             setDeleting(false);
             console.error('Ошибка удаления:', error);
+
+            if (error?.status === 401) {
+                redirectToHome();
+                return;
+            }
+
+            if (error?.status === 403) {
+                showNotice({ text: 'Недостаточно прав для удаления мероприятия.' });
+                return;
+            }
+
             showNotice({ text: 'Не удалось удалить мероприятие. Проверь консоль.' });
         }
     }
@@ -392,277 +411,239 @@ function AdminEventModal({
         isDraggingPhoto ? 'dragging' : '',
     ].filter(Boolean).join(' ');
 
-    return createPortal(
-        <div className="event-modal-overlay active">
-            <div
-                className={`event-modal active ${
-                    participantsOpen ? 'participants-open' : ''
-                }`}
-            >
-                <div className="modal-form">
-                    <h2 id="modalTitle">
-                        {isEditing
-                            ? 'Редактировать мероприятие'
-                            : 'Добавить мероприятие'}
-                    </h2>
+    return (
+        <Modal
+            onClose={onClose}
+            labelledBy="modalTitle"
+            overlayClassName="event-modal-overlay active"
+            dialogClassName={`event-modal active ${
+                participantsOpen ? 'participants-open' : ''
+            }`}
+            initialFocusRef={closeButtonRef}
+            closeOnOverlay={false}
+        >
+            <div className="modal-form">
+                <h2 id="modalTitle">
+                    {isEditing
+                        ? 'Редактировать мероприятие'
+                        : 'Добавить мероприятие'}
+                </h2>
 
-                    <form
-                        id="eventForm"
-                        encType="multipart/form-data"
-                        onSubmit={handleSubmit}
-                    >
-                        <input
-                            type="hidden"
-                            id="eventId"
-                            name="id"
-                            value={isEditing ? event.id : ''}
-                            readOnly
-                        />
+                <form
+                    id="eventForm"
+                    encType="multipart/form-data"
+                    onSubmit={handleSubmit}
+                >
+                    <input
+                        type="hidden"
+                        id="eventId"
+                        name="id"
+                        value={isEditing ? event.id : ''}
+                        readOnly
+                    />
 
-                        <label htmlFor="title">Название</label>
-                        <input
-                            ref={titleInputRef}
-                            type="text"
-                            id="title"
-                            name="title"
-                            required
-                            value={form.title}
-                            onChange={handleFieldChange('title')}
-                        />
+                    <label htmlFor="title">Название</label>
+                    <input
+                        ref={titleInputRef}
+                        type="text"
+                        id="title"
+                        name="title"
+                        required
+                        value={form.title}
+                        onChange={handleFieldChange('title')}
+                    />
 
-                        <label htmlFor="description">Описание</label>
-                        <textarea
-                            id="description"
-                            name="description"
-                            required
-                            value={form.description}
-                            onChange={handleFieldChange('description')}
-                        />
+                    <label htmlFor="description">Описание</label>
+                    <textarea
+                        id="description"
+                        name="description"
+                        required
+                        value={form.description}
+                        onChange={handleFieldChange('description')}
+                    />
 
-                        <div className="form-row">
-                            <div className="form-group">
-                                <label htmlFor="date">Дата</label>
-                                <input
-                                    type="date"
-                                    id="date"
-                                    name="date"
-                                    required
-                                    value={form.date}
-                                    onChange={handleFieldChange('date')}
-                                />
-                            </div>
-
-                            <div className="form-group">
-                                <label htmlFor="time">Время</label>
-                                <input
-                                    type="time"
-                                    id="time"
-                                    name="time"
-                                    required
-                                    value={form.time}
-                                    onChange={handleFieldChange('time')}
-                                />
-                            </div>
-
-                            <div className="form-group">
-                                <label htmlFor="durationHours">
-                                    Длительность
-                                </label>
-                                <input
-                                    ref={durationInputRef}
-                                    type="number"
-                                    id="durationHours"
-                                    name="durationHours"
-                                    min={MIN_DURATION_HOURS}
-                                    max="200"
-                                    step={MIN_DURATION_HOURS}
-                                    required
-                                    value={form.durationHours}
-                                    onChange={handleFieldChange(
-                                        'durationHours'
-                                    )}
-                                />
-                            </div>
-                        </div>
-
-                        <input
-                            type="hidden"
-                            name="dateTime"
-                            id="dateTime"
-                            value={`${form.date}T${form.time}`}
-                            readOnly
-                        />
-
-                        <label htmlFor="maxParticipants">
-                            Количество участников
-                        </label>
-                        <input
-                            type="number"
-                            id="maxParticipants"
-                            name="maxParticipants"
-                            min="1"
-                            required
-                            value={form.maxParticipants}
-                            onChange={handleFieldChange('maxParticipants')}
-                        />
-
-                        <label htmlFor="location">Адрес проведения</label>
-                        <input
-                            type="text"
-                            id="location"
-                            name="location"
-                            required
-                            value={form.location}
-                            onChange={handleFieldChange('location')}
-                        />
-
-                        <label htmlFor="photo" className="photo-label">
-                            <img src="images/folder.svg" alt="" />
-                            Прикрепить фотографию
-                        </label>
-                        <input
-                            ref={photoInputRef}
-                            type="file"
-                            id="photo"
-                            name="photo"
-                            accept="image/jpeg,image/png,image/webp"
-                            className="photo-input"
-                            onChange={handlePhotoChange}
-                        />
-
-                        <button
-                            type="button"
-                            className="list-event-btn"
-                            id="listEventBtn"
-                            onClick={openParticipants}
-                        >
-                            <img
-                                src="images/list.svg"
-                                alt="Список участников"
-                            />
-                        </button>
-                    </form>
-                </div>
-
-                <div className="modal-preview">
-                    <h4>Предпросмотр</h4>
-
-                    <button
-                        className="modal-close"
-                        type="button"
-                        onClick={onClose}
-                    >
-                        <img src="images/cross.svg" alt="Крест" />
-                    </button>
-
-                    <div className="event-card3">
-                        <div
-                            className="card-image-wrap"
-                            ref={photoWrapRef}
-                        >
-                            <img
-                                ref={previewPhotoRef}
-                                src={previewSrc}
-                                alt=""
-                                className={previewPhotoClassName}
-                                id="previewPhoto"
-                                style={previewPhotoStyle}
-                                draggable={false}
-                                onLoad={() => {
-                                    setPreviewLoaded(true);
-                                    updatePhotoLayout();
-                                }}
-                                onPointerDown={handlePhotoPointerDown}
-                                onPointerMove={handlePhotoPointerMove}
-                                onPointerUp={stopPhotoDragging}
-                                onPointerCancel={stopPhotoDragging}
+                    <div className="form-row">
+                        <div className="form-group">
+                            <label htmlFor="date">Дата</label>
+                            <input
+                                type="date"
+                                id="date"
+                                name="date"
+                                required
+                                value={form.date}
+                                onChange={handleFieldChange('date')}
                             />
                         </div>
 
-                        <div className="card-content">
-                            <span className="card-date2" id="previewDate">
-                                {previewDate}
-                            </span>
-
-                            <h3 className="card-title" id="previewTitle">
-                                {previewTitle}
-                            </h3>
-
-                            <p
-                                className="card-text"
-                                id="previewDescription"
-                            >
-                                {previewDescription}
-                            </p>
-
-                            <div
-                                className="card-separator"
-                                aria-hidden="true"
+                        <div className="form-group">
+                            <label htmlFor="time">Время</label>
+                            <input
+                                type="time"
+                                id="time"
+                                name="time"
+                                required
+                                value={form.time}
+                                onChange={handleFieldChange('time')}
                             />
+                        </div>
 
-                            <div className="card-geo">
-                                <img
-                                    src="images/geolock.svg"
-                                    alt=""
-                                    className="geo-icon"
-                                />
-                                <span id="previewLocation">
-                                    {previewLocation}
-                                </span>
-                            </div>
-
-                            <button className="card-btn" type="button">
-                                Подробнее
-                            </button>
+                        <div className="form-group">
+                            <label htmlFor="durationHours">
+                                Длительность
+                            </label>
+                            <input
+                                ref={durationInputRef}
+                                type="number"
+                                id="durationHours"
+                                name="durationHours"
+                                min={MIN_DURATION_HOURS}
+                                max="200"
+                                step={MIN_DURATION_HOURS}
+                                required
+                                value={form.durationHours}
+                                onChange={handleFieldChange(
+                                    'durationHours'
+                                )}
+                            />
                         </div>
                     </div>
 
-                    <button
-                        type="submit"
-                        form="eventForm"
-                        className="submit-event-btn"
-                        id="modalSubmit"
-                        disabled={saving || deleting}
-                    >
-                        <img
-                            src="images/plus1.svg"
-                            alt="Плюс"
-                            id="modalSubmitIcon"
-                            style={{ display: isEditing ? 'none' : '' }}
-                        />
-                        <span id="modalSubmitText">
-                            {isEditing
-                                ? 'Сохранить изменения'
-                                : 'Создать мероприятие'}
-                        </span>
-                    </button>
+                    <input
+                        type="hidden"
+                        name="dateTime"
+                        id="dateTime"
+                        value={`${form.date}T${form.time}`}
+                        readOnly
+                    />
+
+                    <label htmlFor="maxParticipants">
+                        Количество участников
+                    </label>
+                    <input
+                        type="number"
+                        id="maxParticipants"
+                        name="maxParticipants"
+                        min="1"
+                        required
+                        value={form.maxParticipants}
+                        onChange={handleFieldChange('maxParticipants')}
+                    />
+
+                    <label htmlFor="location">Адрес проведения</label>
+                    <input
+                        type="text"
+                        id="location"
+                        name="location"
+                        required
+                        value={form.location}
+                        onChange={handleFieldChange('location')}
+                    />
+
+                    <label htmlFor="photo" className="photo-label">
+                        <img src="images/folder.svg" alt="" />
+                        Прикрепить фотографию
+                    </label>
+                    <input
+                        ref={photoInputRef}
+                        type="file"
+                        id="photo"
+                        name="photo"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="photo-input"
+                        onChange={handlePhotoChange}
+                    />
 
                     <button
                         type="button"
-                        className="delete-event-btn"
-                        id="deleteEventBtn"
-                        style={{ display: isEditing ? 'block' : 'none' }}
-                        disabled={saving || deleting}
-                        onClick={handleDelete}
+                        className="list-event-btn"
+                        id="listEventBtn"
+                        onClick={openParticipants}
                     >
                         <img
-                            src="images/trash-can.svg"
-                            alt="Удалить мероприятие"
+                            src="images/list.svg"
+                            alt="Список участников"
                         />
                     </button>
-                </div>
-
-                {participantsOpen && (
-                    <AdminParticipants
-                        event={event}
-                        maxParticipants={form.maxParticipants}
-                        onBack={() => setParticipantsOpen(false)}
-                        onCloseModal={onClose}
-                    />
-                )}
+                </form>
             </div>
-        </div>,
-        document.body
+
+            <EventPreviewCard
+                heading="Предпросмотр"
+                closeButton={
+                    <ModalCloseButton
+                        buttonRef={closeButtonRef}
+                        onClick={onClose}
+                    />
+                }
+                photoSrc={previewSrc}
+                photoClassName={previewPhotoClassName}
+                photoId="previewPhoto"
+                photoRef={previewPhotoRef}
+                photoWrapRef={photoWrapRef}
+                photoStyle={previewPhotoStyle}
+                photoDraggable={false}
+                onPhotoLoad={() => {
+                    setPreviewLoaded(true);
+                    updatePhotoLayout();
+                }}
+                onPhotoPointerDown={handlePhotoPointerDown}
+                onPhotoPointerMove={handlePhotoPointerMove}
+                onPhotoPointerUp={stopPhotoDragging}
+                onPhotoPointerCancel={stopPhotoDragging}
+                date={previewDate}
+                dateId="previewDate"
+                title={previewTitle}
+                titleId="previewTitle"
+                description={previewDescription}
+                descriptionId="previewDescription"
+                location={previewLocation}
+                locationId="previewLocation"
+                actionLabel="Подробнее"
+            >
+                <button
+                    type="submit"
+                    form="eventForm"
+                    className="submit-event-btn"
+                    id="modalSubmit"
+                    disabled={saving || deleting}
+                >
+                    <img
+                        src="images/plus1.svg"
+                        alt="Плюс"
+                        id="modalSubmitIcon"
+                        style={{ display: isEditing ? 'none' : '' }}
+                    />
+                    <span id="modalSubmitText">
+                        {isEditing
+                            ? 'Сохранить изменения'
+                            : 'Создать мероприятие'}
+                    </span>
+                </button>
+
+                <button
+                    type="button"
+                    className="delete-event-btn"
+                    id="deleteEventBtn"
+                    style={{ display: isEditing ? 'block' : 'none' }}
+                    disabled={saving || deleting}
+                    onClick={handleDelete}
+                >
+                    <img
+                        src="images/trash-can.svg"
+                        alt="Удалить мероприятие"
+                    />
+                </button>
+            </EventPreviewCard>
+
+            {participantsOpen && (
+                <AdminParticipants
+                    event={event}
+                    maxParticipants={form.maxParticipants}
+                    onBack={() => setParticipantsOpen(false)}
+                    onCloseModal={onClose}
+                />
+            )}
+        </Modal>
     );
 }
 

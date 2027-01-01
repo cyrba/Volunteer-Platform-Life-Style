@@ -6,6 +6,7 @@ import {
 } from '../../api/eventsApi.js';
 import { formatRegistrationDate } from '../../utils/eventHelpers.js';
 import { showConfirm, showNotice } from '../../utils/notify.js';
+import { redirectToHome } from '../../utils/navigation.js';
 
 function AdminParticipants({
     event,
@@ -28,7 +29,17 @@ function AdminParticipants({
         } catch (error) {
             if (mountedRef.current) {
                 console.error('Ошибка загрузки участников:', error);
-                showNotice({ text: 'Не удалось загрузить список участников' });
+
+                if (error?.status === 401) {
+                    redirectToHome();
+                    return;
+                }
+
+                showNotice({
+                    text: error?.status === 403
+                        ? 'Недостаточно прав для просмотра участников.'
+                        : 'Не удалось загрузить список участников',
+                });
                 setLoaded(true);
             }
         }
@@ -57,7 +68,17 @@ function AdminParticipants({
             await loadParticipants();
         } catch (error) {
             console.error('Ошибка удаления участника:', error);
-            showNotice({ text: 'Не удалось удалить участника' });
+
+            if (error?.status === 401) {
+                redirectToHome();
+                return;
+            }
+
+            showNotice({
+                text: error?.status === 403
+                    ? 'Недостаточно прав для удаления участника.'
+                    : 'Не удалось удалить участника',
+            });
         }
     }
 
@@ -79,9 +100,10 @@ function AdminParticipants({
                     type="button"
                     className="participants-close"
                     id="participantsClose"
+                    aria-label="Закрыть"
                     onClick={onCloseModal}
                 >
-                    <img src="images/cross.svg" alt="Закрыть" />
+                    <img src="images/cross.svg" alt="" />
                 </button>
             </div>
 
@@ -101,12 +123,16 @@ function AdminParticipants({
 
                     <thead>
                         <tr>
-                            <th>Имя</th>
-                            <th>Фамилия</th>
-                            <th>Телефон</th>
-                            <th>Почта</th>
-                            <th>Время записи</th>
-                            <th></th>
+                            <th scope="col">Имя</th>
+                            <th scope="col">Фамилия</th>
+                            <th scope="col">Телефон</th>
+                            <th scope="col">Почта</th>
+                            <th scope="col">Время записи</th>
+                            <th scope="col">
+                                <span className="visually-hidden">
+                                    Действия
+                                </span>
+                            </th>
                         </tr>
                     </thead>
 
@@ -127,13 +153,14 @@ function AdminParticipants({
                                         <button
                                             type="button"
                                             className="participant-delete-btn"
+                                            aria-label="Удалить участника"
                                             onClick={() => handleRemoveParticipant(
                                                 participant.userId
                                             )}
                                         >
                                             <img
                                                 src="images/trash-can.svg"
-                                                alt="Удалить участника"
+                                                alt=""
                                             />
                                         </button>
                                     )}
@@ -156,9 +183,10 @@ function AdminParticipants({
                 type="button"
                 id="participantsBack"
                 className="participants-back"
+                aria-label="Назад"
                 onClick={onBack}
             >
-                <img src="images/back.svg" alt="Назад" />
+                <img src="images/back.svg" alt="" />
             </button>
         </div>
     );

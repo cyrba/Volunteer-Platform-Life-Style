@@ -11,6 +11,7 @@ import {
     registerPreloaderTask,
     waitForPageImages,
 } from '../../utils/preloader.js';
+import { redirectToHome } from '../../utils/navigation.js';
 const CARDS_PER_PAGE = 8;
 
 function AdminEvents({ authPromise }) {
@@ -19,9 +20,39 @@ function AdminEvents({ authPromise }) {
     const [currentPage, setCurrentPage] = useState(1);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingEvent, setEditingEvent] = useState(null);
+    const [authStatus, setAuthStatus] = useState('checking');
 
     useEffect(() => {
         let cancelled = false;
+
+        Promise.resolve(authPromise)
+            .then(result => {
+                if (cancelled) return;
+
+                if (!result?.profile || !result?.isOrganizer) {
+                    redirectToHome();
+                    return;
+                }
+
+                setAuthStatus('allowed');
+            })
+            .catch(error => {
+                console.error('Ошибка проверки доступа в админку:', error);
+
+                if (!cancelled) {
+                    redirectToHome();
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [authPromise]);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        if (authStatus !== 'allowed') return undefined;
 
         const task = (async () => {
             try {
@@ -52,7 +83,7 @@ function AdminEvents({ authPromise }) {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [authStatus]);
 
     const filteredEvents = sortEventsByDateDesc(events).filter(event =>
         eventMatchesSearch(event, searchQuery)
@@ -75,6 +106,8 @@ function AdminEvents({ authPromise }) {
             setCurrentPage(totalPages);
         }
     }, [currentPage, totalPages]);
+
+    if (authStatus !== 'allowed') return null;
 
     function changePage(page) {
         if (page < 1 || page > totalPages) return;
@@ -149,7 +182,7 @@ function AdminEvents({ authPromise }) {
         <>
             <div className="all-events">
                 <div className="main-events-return">
-                    <a className="main-return" href="index.html">
+                    <a className="main-return" href="/">
                         Главная
                     </a>
                     <img src="images/palka.svg" alt="Палка" />
@@ -165,6 +198,7 @@ function AdminEvents({ authPromise }) {
                         type="text"
                         id="searchInput"
                         placeholder="Поиск мероприятия"
+                        aria-label="Поиск мероприятия"
                         autoComplete="off"
                         value={searchQuery}
                         onChange={handleSearchChange}
@@ -172,6 +206,7 @@ function AdminEvents({ authPromise }) {
                     <button
                         type="button"
                         className="search-submit-btn"
+                        aria-label="Найти"
                         onClick={handleSearchSubmit}
                     >
                         <img
@@ -189,14 +224,18 @@ function AdminEvents({ authPromise }) {
             />
 
             <div className="pagination">
-                <div className="pagination-controls">
+                <nav
+                    className="pagination-controls"
+                    aria-label="Пагинация"
+                >
                     <button
                         className="page-arrow"
                         id="prevPage"
                         type="button"
+                        aria-label="Предыдущая страница"
                         onClick={() => changePage(safeCurrentPage - 1)}
                     >
-                        <img src="images/left-arrow.svg" alt="Назад" />
+                        <img src="images/left-arrow.svg" alt="" />
                     </button>
 
                     {pageNumbers.map(page => (
@@ -207,6 +246,11 @@ function AdminEvents({ authPromise }) {
                             }`}
                             data-page={page}
                             type="button"
+                            aria-current={
+                                page === safeCurrentPage
+                                    ? 'page'
+                                    : undefined
+                            }
                             onClick={() => changePage(page)}
                         >
                             {page}
@@ -217,18 +261,19 @@ function AdminEvents({ authPromise }) {
                         className="page-arrow"
                         id="nextPage"
                         type="button"
+                        aria-label="Следующая страница"
                         onClick={() => changePage(safeCurrentPage + 1)}
                     >
-                        <img src="images/right-arrow.svg" alt="Вперёд" />
+                        <img src="images/right-arrow.svg" alt="" />
                     </button>
-                </div>
+                </nav>
 
                 <button
                     className="create-event-btn"
                     type="button"
                     onClick={openCreateModal}
                 >
-                    <img src="images/plus.svg" alt="Плюс" />
+                    <img src="images/plus.svg" alt="" />
                     <span>Создать мероприятие</span>
                 </button>
             </div>

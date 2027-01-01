@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { getUploadUrl } from '../../api/apiConfig.js';
 import { parseTpuGroup } from '../../utils/groupValidation.js';
 import { showNotice } from '../../utils/notify.js';
+import Modal from '../../components/ui/Modal.jsx';
+import ModalCloseButton from '../../components/ui/ModalCloseButton.jsx';
+import {
+    RU_PHONE_PLACEHOLDER,
+    formatRuPhone,
+    getRuPhoneDigits,
+    isValidRuPhone,
+} from '../../utils/phoneMask.js';
 
 const TEACHER_DEGREE = 'Преподаватель';
 const LOCKED_STUDY_DEGREES = new Set([
@@ -74,24 +83,48 @@ function getSchoolLabel(schoolId) {
     );
 }
 
+function getFormFromProfile(profile) {
+    const isStudyLocked = LOCKED_STUDY_DEGREES.has(profile.degree);
+    const group = parseTpuGroup(profile.groupUser || '');
+    const derivedSchool = !isStudyLocked && group.valid
+        ? getSchoolLabel(group.schoolId)
+        : '';
+
+    return {
+        name: profile.name || '',
+        surname: profile.surname || '',
+        registeredDate: profile.registeredDate || '',
+        birthDate: profile.birthDate || '',
+        email: profile.email || '',
+        phoneNumber: formatRuPhone(profile.phoneNumber || ''),
+        school: isStudyLocked
+            ? ''
+            : derivedSchool || profile.school || '',
+        degree: profile.degree || '',
+        groupUser: isStudyLocked ? '' : profile.groupUser || '',
+        direction: isStudyLocked
+            ? ''
+            : group.valid
+                ? group.direction
+                : profile.direction || '',
+    };
+}
+
+function getPhotoPreviewFromProfile(profile) {
+    return getUploadUrl(profile.photoPath);
+}
+
 function ProfileEditModal({ profile, onClose, onSave }) {
-    const [form, setForm] = useState({
-        name: '',
-        surname: '',
-        registeredDate: '',
-        birthDate: '',
-        email: '',
-        phoneNumber: '',
-        school: '',
-        degree: '',
-        groupUser: '',
-        direction: '',
-    });
+    const [form, setForm] = useState(() => getFormFromProfile(profile));
 
     const [photo, setPhoto] = useState(null);
-    const [photoPreview, setPhotoPreview] = useState('');
+    const [photoPreview, setPhotoPreview] = useState(() =>
+        getPhotoPreviewFromProfile(profile)
+    );
     const [photoPreviewLoaded, setPhotoPreviewLoaded] = useState(false);
     const photoPreviewRef = useRef(null);
+    const closeButtonRef = useRef(null);
+    const initializedProfileIdRef = useRef(profile?.id);
 
     useEffect(() => {
         setPhotoPreviewLoaded(false);
@@ -107,37 +140,14 @@ function ProfileEditModal({ profile, onClose, onSave }) {
     useEffect(() => {
         if (!profile) return;
 
-        const isStudyLocked = LOCKED_STUDY_DEGREES.has(profile.degree);
-        const group = parseTpuGroup(profile.groupUser || '');
-        const derivedSchool = !isStudyLocked && group.valid
-            ? getSchoolLabel(group.schoolId)
-            : '';
+        // Автообновление профиля не должно сбрасывать введённые данные.
+        // Переинициализируем форму только при смене пользователя.
+        if (profile.id === initializedProfileIdRef.current) return;
 
-        setForm({
-            name: profile.name || '',
-            surname: profile.surname || '',
-            registeredDate: profile.registeredDate || '',
-            birthDate: profile.birthDate || '',
-            email: profile.email || '',
-            phoneNumber: profile.phoneNumber || '',
-            school: isStudyLocked
-                ? ''
-                : derivedSchool || profile.school || '',
-            degree: profile.degree || '',
-            groupUser: isStudyLocked ? '' : profile.groupUser || '',
-            direction: isStudyLocked
-                ? ''
-                : group.valid
-                    ? group.direction
-                    : profile.direction || '',
-        });
-
+        initializedProfileIdRef.current = profile.id;
+        setForm(getFormFromProfile(profile));
         setPhoto(null);
-        setPhotoPreview(
-            profile.photoPath
-                ? `https://voltpu.ru/${profile.photoPath.replace(/^\//, '')}`
-                : ''
-        );
+        setPhotoPreview(getPhotoPreviewFromProfile(profile));
     }, [profile]);
 
     if (!profile) return null;
@@ -153,16 +163,76 @@ function ProfileEditModal({ profile, onClose, onSave }) {
         }));
     }
 
-    function handleDegreeChange(event) {
+    function handlePhoneChange(event) {
         const { value } = event.target;
+        const isForeignCountryCode =
+            /^\s*\+/.test(value) && !/^\s*\+7/.test(value);
 
         setForm(prev => ({
             ...prev,
-            degree: value,
-            ...(LOCKED_STUDY_DEGREES.has(value)
-                ? { school: '', groupUser: '', direction: '' }
-                : {}),
+            phoneNumber: formatRuPhone(value, {
+                keepPrefix: !isForeignCountryCode,
+            }),
         }));
+    }
+
+    function handlePhoneBlur(event) {
+        const digits = getRuPhoneDigits(event.target.value);
+
+        setForm(prev => ({
+            ...prev,
+            phoneNumber: digits ? formatRuPhone(digits) : '',
+        }));
+    }
+
+    function handlePhonePaste(event) {
+        const pasted = event.clipboardData.getData('text');
+
+        if (!pasted) return;
+
+        event.preventDefault();
+
+        const compact = pasted.trim().replace(/[\s()-]/g, '');
+        const pastedDigits = compact.replace(/\D/g, '');
+        const isForeignCountryCode =
+            compact.startsWith('+') && !compact.startsWith('+7');
+        const hasInvalidLength =
+            pastedDigits.length > 11 ||
+            (pastedDigits.length === 11 && !/^[78]/.test(pastedDigits));
+
+        if (!pastedDigits) return;
+
+        if (isForeignCountryCode || hasInvalidLength) {
+            showNotice({
+                text: 'Можно ввести только российский номер в формате +7 XXX XXX-XX-XX',
+            });
+            return;
+        }
+
+        const digits = getRuPhoneDigits(pasted);
+
+        if (!digits) return;
+
+        setForm(prev => ({
+            ...prev,
+            phoneNumber: formatRuPhone(digits),
+        }));
+    }
+
+    function handleDegreeChange(event) {
+        const { value } = event.target;
+
+        setForm(prev => {
+            if (prev.degree === value) return prev;
+
+            return {
+                ...prev,
+                degree: value,
+                school: '',
+                groupUser: '',
+                direction: '',
+            };
+        });
     }
 
     function handleGroupChange(event) {
@@ -189,9 +259,23 @@ function ProfileEditModal({ profile, onClose, onSave }) {
     }
 
     function handleSave() {
+        const phoneDigits = getRuPhoneDigits(form.phoneNumber);
+
+        if (phoneDigits && !isValidRuPhone(phoneDigits)) {
+            showNotice({
+                text: 'Введите российский номер телефона в формате +7 XXX XXX-XX-XX',
+            });
+            return;
+        }
+
+        const normalizedForm = {
+            ...form,
+            phoneNumber: phoneDigits ? formatRuPhone(phoneDigits) : '',
+        };
+
         if (isStudyLocked) {
             const updatedForm = {
-                ...form,
+                ...normalizedForm,
                 school: '',
                 groupUser: '',
                 direction: '',
@@ -220,7 +304,7 @@ function ProfileEditModal({ profile, onClose, onSave }) {
         }
 
         const updatedForm = {
-            ...form,
+            ...normalizedForm,
             direction: group.direction,
         };
 
@@ -229,222 +313,231 @@ function ProfileEditModal({ profile, onClose, onSave }) {
     }
 
     return (
-        <div className="profile-modal-overlay active" onClick={onClose}>
-            <div className="profile-modal" onClick={e => e.stopPropagation()}>
-                <button
-                    className="profile-modal-close"
-                    type="button"
-                    onClick={onClose}
-                    aria-label="Закрыть"
+        <Modal
+            onClose={onClose}
+            labelledBy="profileModalTitle"
+            overlayClassName="profile-modal-overlay active"
+            dialogClassName="profile-modal"
+            initialFocusRef={closeButtonRef}
+        >
+            <ModalCloseButton
+                buttonRef={closeButtonRef}
+                className="profile-modal-close"
+                onClick={onClose}
+            />
+
+            <div className="profile-modal-left">
+                <h2
+                    className="profile-modal-title"
+                    id="profileModalTitle"
                 >
-                    <img src="images/cross.svg" alt="" />
-                </button>
+                    Личная информация
+                </h2>
 
-                <div className="profile-modal-left">
-                    <h2 className="profile-modal-title">
-                        Личная информация
-                    </h2>
-
-                    <form
-                        id="profileForm"
-                        className="profile-form"
-                        autoComplete="off"
-                    >
-                        <div className="profile-form-row">
-                            <div className="profile-form-group">
-                                <label htmlFor="pfName">Имя</label>
-                                <input
-                                    type="text"
-                                    id="pfName"
-                                    name="name"
-                                    value={form.name}
-                                    onChange={handleChange}
-                                />
-                            </div>
-
-                            <div className="profile-form-group">
-                                <label htmlFor="pfSurname">Фамилия</label>
-                                <input
-                                    type="text"
-                                    id="pfSurname"
-                                    name="surname"
-                                    value={form.surname}
-                                    onChange={handleChange}
-                                />
-                            </div>
+                <form
+                    id="profileForm"
+                    className="profile-form"
+                    autoComplete="off"
+                >
+                    <div className="profile-form-row">
+                        <div className="profile-form-group">
+                            <label htmlFor="pfName">Имя</label>
+                            <input
+                                type="text"
+                                id="pfName"
+                                name="name"
+                                value={form.name}
+                                onChange={handleChange}
+                            />
                         </div>
 
-                        <label htmlFor="pfRegDate">
-                            Дата регистрации
-                        </label>
-                        <input
-                            type="date"
-                            id="pfRegDate"
-                            value={form.registeredDate}
-                            disabled
-                            readOnly
-                        />
-
-                        <label htmlFor="pfBirth">Дата рождения</label>
-                        <input
-                            type="date"
-                            id="pfBirth"
-                            name="birthDate"
-                            value={form.birthDate}
-                            onChange={handleChange}
-                        />
-
-                        <label htmlFor="pfEmail">E-mail</label>
-                        <input
-                            type="email"
-                            id="pfEmail"
-                            value={form.email}
-                            disabled
-                            readOnly
-                        />
-
-                        <label htmlFor="pfPhone">Телефон</label>
-                        <input
-                            type="tel"
-                            id="pfPhone"
-                            name="phoneNumber"
-                            value={form.phoneNumber}
-                            onChange={handleChange}
-                        />
-
-                        <input
-                            type="file"
-                            id="pfPhotoInput"
-                            accept="image/jpeg,image/png,image/webp"
-                            hidden
-                            onChange={handlePhotoChange}
-                        />
-
-                        <button
-                            type="button"
-                            className="profile-photo-link"
-                            onClick={() =>
-                                document.getElementById('pfPhotoInput').click()
-                            }
-                        >
-                            <img src="images/folder.svg" alt="" />
-                            <span>Изменить фотографию профиля</span>
-                        </button>
-                    </form>
-                </div>
-
-                <div className="profile-modal-right">
-                    <h3 className="profile-modal-subtitle">
-                        Фото профиля
-                    </h3>
-
-                    <div className="profile-modal-avatar">
-                        {photoPreview && (
-                            <img
-                                ref={photoPreviewRef}
-                                className={
-                                    photoPreviewLoaded
-                                        ? 'profile-avatar-image fade-photo loaded'
-                                        : 'profile-avatar-image fade-photo'
-                                }
-                                src={photoPreview}
-                                alt=""
-                                decoding="async"
-                                onLoad={() => setPhotoPreviewLoaded(true)}
+                        <div className="profile-form-group">
+                            <label htmlFor="pfSurname">Фамилия</label>
+                            <input
+                                type="text"
+                                id="pfSurname"
+                                name="surname"
+                                value={form.surname}
+                                onChange={handleChange}
                             />
-                        )}
+                        </div>
                     </div>
 
-                    <h3 className="profile-modal-subtitle">
-                        Информация об обучении
-                    </h3>
+                    <label htmlFor="pfRegDate">
+                        Дата регистрации
+                    </label>
+                    <input
+                        type="date"
+                        id="pfRegDate"
+                        value={form.registeredDate}
+                        disabled
+                        readOnly
+                    />
 
-                    <div className="profile-study-box">
-                        <label className="study-label" htmlFor="pfDegree">
-                            Уровень образования:
-                        </label>
+                    <label htmlFor="pfBirth">Дата рождения</label>
+                    <input
+                        type="date"
+                        id="pfBirth"
+                        name="birthDate"
+                        value={form.birthDate}
+                        onChange={handleChange}
+                    />
 
-                        <select
-                            className="study-input"
-                            id="pfDegree"
-                            name="degree"
-                            form="profileForm"
-                            value={form.degree}
-                            onChange={handleDegreeChange}
-                        >
-                            <option value="">Выберите уровень образования</option>
-                            {DEGREE_OPTIONS.map(degree => (
-                                <option key={degree} value={degree}>
-                                    {degree}
-                                </option>
-                            ))}
-                        </select>
+                    <label htmlFor="pfEmail">E-mail</label>
+                    <input
+                        type="email"
+                        id="pfEmail"
+                        value={form.email}
+                        disabled
+                        readOnly
+                    />
 
-                        <label className="study-label" htmlFor="pfSchool">
-                            Школа:
-                        </label>
+                    <label htmlFor="pfPhone">Телефон</label>
+                    <input
+                        type="tel"
+                        id="pfPhone"
+                        name="phoneNumber"
+                        value={form.phoneNumber}
+                        placeholder={RU_PHONE_PLACEHOLDER}
+                        inputMode="numeric"
+                        autoComplete="tel"
+                        onChange={handlePhoneChange}
+                        onBlur={handlePhoneBlur}
+                        onPaste={handlePhonePaste}
+                    />
 
-                        <select
-                            className="study-input"
-                            id="pfSchool"
-                            name="school"
-                            form="profileForm"
-                            value={form.school}
-                            title={form.school}
-                            disabled
-                        >
-                            <option value="">Выберите школу</option>
-                            {SCHOOL_LABELS.map(label => (
-                                <option key={label} value={label}>
-                                    {label}
-                                </option>
-                            ))}
-                        </select>
-
-                        <label className="study-label" htmlFor="pfGroup">
-                            Номер группы:
-                        </label>
-
-                        <input
-                            className="study-input"
-                            type="text"
-                            id="pfGroup"
-                            name="groupUser"
-                            form="profileForm"
-                            placeholder="Введите номер или направление"
-                            autoComplete="off"
-                            value={form.groupUser}
-                            onChange={handleGroupChange}
-                            disabled={isStudyLocked}
-                        />
-
-                        <label className="study-label" htmlFor="pfDirection">
-                            Направление подготовки:
-                        </label>
-
-                        <input
-                            className="study-input"
-                            type="text"
-                            id="pfDirection"
-                            name="direction"
-                            form="profileForm"
-                            value={form.direction}
-                            readOnly
-                            disabled={isStudyLocked}
-                        />
-                    </div>
+                    <input
+                        type="file"
+                        id="pfPhotoInput"
+                        accept="image/jpeg,image/png,image/webp"
+                        hidden
+                        onChange={handlePhotoChange}
+                    />
 
                     <button
                         type="button"
-                        form="profileForm"
-                        className="profile-save-btn"
-                        onClick={handleSave}
+                        className="profile-photo-link"
+                        onClick={() =>
+                            document.getElementById('pfPhotoInput').click()
+                        }
                     >
-                        <span>Сохранить изменения</span>
+                        <img src="images/folder.svg" alt="" />
+                        <span>Изменить фотографию профиля</span>
                     </button>
-                </div>
+                </form>
             </div>
-        </div>
+
+            <div className="profile-modal-right">
+                <h3 className="profile-modal-subtitle">
+                    Фото профиля
+                </h3>
+
+                <div className="profile-modal-avatar">
+                    {photoPreview && (
+                        <img
+                            ref={photoPreviewRef}
+                            className={
+                                photoPreviewLoaded
+                                    ? 'profile-avatar-image fade-photo loaded'
+                                    : 'profile-avatar-image fade-photo'
+                            }
+                            src={photoPreview}
+                            alt=""
+                            decoding="async"
+                            onLoad={() => setPhotoPreviewLoaded(true)}
+                        />
+                    )}
+                </div>
+
+                <h3 className="profile-modal-subtitle">
+                    Информация об обучении
+                </h3>
+
+                <div className="profile-study-box">
+                    <label className="study-label" htmlFor="pfDegree">
+                        Уровень образования:
+                    </label>
+
+                    <select
+                        className="study-input"
+                        id="pfDegree"
+                        name="degree"
+                        form="profileForm"
+                        value={form.degree}
+                        onChange={handleDegreeChange}
+                    >
+                        <option value="">Выберите уровень образования</option>
+                        {DEGREE_OPTIONS.map(degree => (
+                            <option key={degree} value={degree}>
+                                {degree}
+                            </option>
+                        ))}
+                    </select>
+
+                    <label className="study-label" htmlFor="pfSchool">
+                        Школа:
+                    </label>
+
+                    <select
+                        className="study-input"
+                        id="pfSchool"
+                        name="school"
+                        form="profileForm"
+                        value={form.school}
+                        title={form.school}
+                        disabled
+                    >
+                        <option value=""></option>
+                        {SCHOOL_LABELS.map(label => (
+                            <option key={label} value={label}>
+                                {label}
+                            </option>
+                        ))}
+                    </select>
+
+                    <label className="study-label" htmlFor="pfGroup">
+                        Номер группы:
+                    </label>
+
+                    <input
+                        className="study-input"
+                        type="text"
+                        id="pfGroup"
+                        name="groupUser"
+                        form="profileForm"
+                        placeholder="Введите номер или направление"
+                        autoComplete="off"
+                        value={form.groupUser}
+                        onChange={handleGroupChange}
+                        disabled={isStudyLocked}
+                    />
+
+                    <label className="study-label" htmlFor="pfDirection">
+                        Направление подготовки:
+                    </label>
+
+                    <input
+                        className="study-input"
+                        type="text"
+                        id="pfDirection"
+                        name="direction"
+                        form="profileForm"
+                        value={form.direction}
+                        readOnly
+                        disabled={isStudyLocked}
+                    />
+                </div>
+
+                <button
+                    type="button"
+                    form="profileForm"
+                    className="profile-save-btn"
+                    onClick={handleSave}
+                >
+                    <span>Сохранить изменения</span>
+                </button>
+            </div>
+        </Modal>
     );
 }
 
