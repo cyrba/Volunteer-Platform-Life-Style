@@ -2,30 +2,34 @@ import { useEffect, useRef } from 'react';
 
 import { initHeaderScroll } from '../../utils/pageScroll.js';
 import { useAuthState } from '../../utils/useAuthState.js';
-
-const LOGIN_URL = 'https://voltpu.ru/api/auth/tpu';
+import {
+    HOME_URL,
+    LOGIN_URL,
+    PROFILE_URL,
+    rememberLoginReturn,
+} from '../../utils/navigation.js';
 
 const HOME_LINKS = [
-    { href: '#', label: 'Главная' },
-    { href: '#event', label: 'Мероприятия' },
-    { href: '#about-us', label: 'О нас' },
-    { href: '#advantages', label: 'Преимущества' },
+    { href: '/', label: 'Главная' },
+    { href: '/#event', label: 'Мероприятия' },
+    { href: '/#about-us', label: 'О нас' },
+    { href: '/#advantages', label: 'Преимущества' },
 ];
 
 const INNER_PAGE_LINKS = [
-    { href: 'index.html', label: 'Главная' },
-    { href: 'index.html#event', label: 'Мероприятия' },
-    { href: 'index.html#about-us', label: 'О нас' },
-    { href: 'index.html#advantages', label: 'Преимущества' },
+    { href: '/', label: 'Главная' },
+    { href: '/#event', label: 'Мероприятия' },
+    { href: '/#about-us', label: 'О нас' },
+    { href: '/#advantages', label: 'Преимущества' },
 ];
 
 const NAV_LINKS = {
     home: HOME_LINKS,
     events: [
-        { href: 'index.html', label: 'Главная' },
-        { href: '#event-title', label: 'Мероприятия' },
-        { href: 'index.html#about-us', label: 'О нас' },
-        { href: 'index.html#advantages', label: 'Преимущества' },
+        { href: '/', label: 'Главная' },
+        { href: '/events/#event-title', label: 'Мероприятия' },
+        { href: '/#about-us', label: 'О нас' },
+        { href: '/#advantages', label: 'Преимущества' },
     ],
     admin: INNER_PAGE_LINKS,
     lk: INNER_PAGE_LINKS,
@@ -43,15 +47,15 @@ function Header({ page = 'home', authPromise }) {
     const isAuthenticated = Boolean(auth.profile);
 
     const applicationsHref = isProfilePage
-        ? '#my-applications'
+        ? `${PROFILE_URL}#my-applications`
         : isAuthenticated
-            ? 'lk.html#my-applications'
+            ? `${PROFILE_URL}#my-applications`
             : LOGIN_URL;
 
     const profileHref = isProfilePage
-        ? 'lk.html'
+        ? PROFILE_URL
         : isAuthenticated
-            ? 'lk.html'
+            ? PROFILE_URL
             : LOGIN_URL;
 
     const profileLabel = isProfilePage || isAuthenticated
@@ -59,6 +63,28 @@ function Header({ page = 'home', authPromise }) {
         : 'Войти через ТПУ';
 
     const navLinks = NAV_LINKS[page] ?? HOME_LINKS;
+
+    function handleLoginLinkClick(event) {
+        if (event.currentTarget.getAttribute('href') === LOGIN_URL) {
+            rememberLoginReturn();
+        }
+    }
+
+    function handleHomeLinkClick(event) {
+        if (page !== 'home') return;
+
+        event.preventDefault();
+
+        if (window.location.hash) {
+            history.replaceState(
+                history.state,
+                '',
+                window.location.pathname + window.location.search
+            );
+        }
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
     return (
         <header ref={headerRef}>
@@ -78,26 +104,42 @@ function Header({ page = 'home', authPromise }) {
                         />
                     </a>
                     <div className="logo-mini-group">
-                        <h1>
-                            <a href="index.html" className="mobile-home-link">
+                        <div className="site-title">
+                            <a href="/" className="mobile-home-link">
                                 ВОЛОНТЕРЫ
                             </a>
-                        </h1>
+                        </div>
                         <p>ТОМСКИЙ ПОЛИТЕХ</p>
                     </div>
                 </div>
-                <nav>
+                <nav aria-label="Основная навигация">
                     {navLinks.map(link => (
-                        <a key={`${page}-${link.href}`} href={link.href}>
+                        <a
+                            key={`${page}-${link.href}`}
+                            href={link.href}
+                            onClick={
+                                link.href === HOME_URL
+                                    ? handleHomeLinkClick
+                                    : undefined
+                            }
+                        >
                             {link.label}
                         </a>
                     ))}
                 </nav>
                 <div className="header-buttons">
-                    <a href={applicationsHref} className="btn-applications">
+                    <a
+                        href={applicationsHref}
+                        className="btn-applications"
+                        onClick={handleLoginLinkClick}
+                    >
                         Мои заявки
                     </a>
-                    <a href={profileHref} className="btn-profile">
+                    <a
+                        href={profileHref}
+                        className="btn-profile"
+                        onClick={handleLoginLinkClick}
+                    >
                         {profileLabel}
                     </a>
                 </div>

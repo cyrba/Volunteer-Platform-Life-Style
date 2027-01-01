@@ -1,24 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
-import { showNotice } from './utils/notify.js';
+import { showNotice } from '../../utils/notify.js';
 
-import { getCurrentProfile } from './api/authApi.js';
+import { getCurrentProfile } from '../../api/authApi.js';
 import {
     joinEvent,
     leaveEvent,
-} from './api/eventsApi.js';
-import { isEventLocked } from './utils/eventHelpers.js';
+} from '../../api/eventsApi.js';
+import { isEventLocked } from '../../utils/eventHelpers.js';
 import {
     registerPreloaderTask,
     waitForPageImages,
-} from './utils/preloader.js';
-import MyEvents from './pages/profile/MyEvents.jsx';
-import ProfileInfo from './pages/profile/ProfileInfo.jsx';
-import LKBanner from './pages/profile/LKBanner.jsx';
-import VolunteerPoints from './pages/profile/VolunteerPoints.jsx';
-import RecentPoints from './pages/profile/RecentPoints.jsx';
-import EventDetailsModal from './components/events/EventDetailsModal.jsx';
-
-const LOGIN_URL = 'https://voltpu.ru/api/auth/tpu';
+} from '../../utils/preloader.js';
+import MyEvents from './MyEvents.jsx';
+import ProfileInfo from './ProfileInfo.jsx';
+import LKBanner from './LKBanner.jsx';
+import VolunteerPoints from './VolunteerPoints.jsx';
+import RecentPoints from './RecentPoints.jsx';
+import EventDetailsModal from '../../components/events/EventDetailsModal.jsx';
+import {
+    hasActiveSession,
+    markActiveSession,
+    redirectAfterLoginIfNeeded,
+    redirectToHome,
+    redirectToLogin,
+} from '../../utils/navigation.js';
 
 // Бэкенд обновляет статусы мероприятий раз в минуту (EventStatusScheduler).
 // Опрашиваем профиль чуть чаще, чтобы изменения приходили без перезагрузки.
@@ -26,7 +31,7 @@ const PROFILE_REFRESH_INTERVAL = 30_000;
 // Минимальная длительность анимации обновления, чтобы она не мелькала зря.
 const MIN_REFRESH_ANIMATION_DURATION = 700;
 
-function App() {
+function ProfilePage() {
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -66,7 +71,13 @@ function App() {
             try {
                 const updatedProfile = await getCurrentProfile();
 
-                if (cancelled || !updatedProfile) return;
+                if (cancelled) return;
+
+                if (!updatedProfile) {
+                    setProfile(null);
+                    redirectToHome();
+                    return;
+                }
 
                 setProfile(updatedProfile);
                 setSelectedEvent(previous => {
@@ -79,6 +90,14 @@ function App() {
                     return freshEvent || previous;
                 });
             } catch (err) {
+                if (err?.status === 401) {
+                    if (!cancelled) {
+                        setProfile(null);
+                        redirectToHome();
+                    }
+                    return;
+                }
+
                 console.warn('Не удалось обновить профиль:', err);
             } finally {
                 const remaining =
@@ -135,10 +154,16 @@ function App() {
                 if (cancelled) return;
 
                 if (!userProfile) {
-                    window.location.replace(LOGIN_URL);
+                    if (hasActiveSession()) {
+                        redirectToHome();
+                    } else {
+                        redirectToLogin();
+                    }
                     return;
                 }
 
+                markActiveSession();
+                if (redirectAfterLoginIfNeeded()) return;
                 setProfile(userProfile);
 
             } catch (err) {
@@ -214,7 +239,8 @@ function App() {
             const updatedProfile = await getCurrentProfile();
 
             if (!updatedProfile) {
-                throw new Error('Сессия истекла. Войдите в аккаунт заново.');
+                redirectToHome();
+                return;
             }
 
             setProfile(updatedProfile);
@@ -236,13 +262,19 @@ function App() {
 });
         } catch (err) {
             console.error('Ошибка записи на мероприятие:', err);
+
+            if (err?.status === 401) {
+                redirectToHome();
+                return;
+            }
+
             showNotice({ text: err.message || 'Не удалось изменить запись на мероприятие.' });
         } finally {
             setJoining(false);
         }
     }
 
-    
+
 
 
 function handleOpenVkChat() {
@@ -329,4 +361,4 @@ function handleOpenVkChat() {
     );
 }
 
-export default App;
+export default ProfilePage;

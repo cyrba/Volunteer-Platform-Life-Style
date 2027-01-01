@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 
+import { getEventImageUrl } from '../../utils/eventHelpers.js';
+
 function EventCard({ event, refreshing = false, onOpenDetails }) {
     const [loaded, setLoaded] = useState(false);
 
-    const imageUrl = event.photoPath
-        ? `https://voltpu.ru/${event.photoPath}`
-        : 'images/img_0.svg';
+    const imageUrl = getEventImageUrl(event.photoPath);
 
     useEffect(() => {
         setLoaded(false);

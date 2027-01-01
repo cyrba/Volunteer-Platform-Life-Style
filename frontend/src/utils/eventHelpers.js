@@ -1,7 +1,9 @@
+import { getUploadUrl } from '../api/apiConfig.js';
+
 export function getEventImageUrl(photoPath) {
     if (!photoPath) return 'images/img_0.svg';
 
-    return `https://voltpu.ru/${String(photoPath).replace(/^\//, '')}`;
+    return getUploadUrl(photoPath);
 }
 
 export function formatEventDate(dateTime) {

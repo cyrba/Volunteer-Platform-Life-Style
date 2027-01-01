@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import ProfileEditModal from './ProfileEditModal.jsx';
+import { getUploadUrl } from '../../api/apiConfig.js';
 import { updateProfile } from '../../api/authApi.js';
 import { compressPhoto } from '../../utils/photoProcessing.js';
 import { showNotice } from '../../utils/notify.js';
+import { redirectToHome } from '../../utils/navigation.js';
 
 function formatDisplayDate(value) {
     if (!value) return '—';
@@ -18,9 +20,7 @@ function ProfileInfo({ profile, onProfileUpdated }) {
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [avatarLoaded, setAvatarLoaded] = useState(false);
 
-    const avatarUrl = profile?.photoPath
-        ? `https://voltpu.ru/${profile.photoPath.replace(/^\//, '')}`
-        : '';
+    const avatarUrl = getUploadUrl(profile?.photoPath);
 
     useEffect(() => {
         setAvatarLoaded(false);
@@ -63,8 +63,15 @@ function ProfileInfo({ profile, onProfileUpdated }) {
 
             onProfileUpdated(updatedProfile);
             setIsEditOpen(false);
+            showNotice({ text: 'Изменения успешно сохранены!' });
         } catch (error) {
             console.error('Ошибка сохранения профиля:', error);
+
+            if (error?.status === 401) {
+                redirectToHome();
+                return;
+            }
+
             showNotice({ text: error.message || 'Не удалось сохранить профиль' });
         }
     }

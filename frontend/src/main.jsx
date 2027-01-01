@@ -4,17 +4,17 @@ import {
     initPreloader,
     registerPreloaderTask,
 } from './utils/preloader.js';
-import App from './App.jsx';
+import ProfilePage from './pages/profile/ProfilePage.jsx';
 import {
     HomeAdvantagesButton,
     HomeEventsLink,
 } from './pages/home/HomeAuthLinks.jsx';
 import HomeEventCarousel from './pages/home/HomeEventCarousel.jsx';
 import EventsCatalog from './pages/events/EventsCatalog.jsx';
-import AdminEvents from './pages/admin/AdminEvents.jsx';
 import Header from './components/layout/Header.jsx';
 import Footer from './components/layout/Footer.jsx';
 import { getAuthState } from './api/authApi.js';
+import { redirectAfterLoginIfNeeded } from './utils/navigation.js';
 import { initPageScroll } from './utils/pageScroll.js';
 import { initHeroPlaques } from './utils/heroPlaques.js';
 import { initResponsiveScale } from './utils/responsiveScale.js';
@@ -48,9 +48,19 @@ if ('serviceWorker' in navigator) {
 // Запускаем заставку до монтирования React-компонентов
 initPreloader({ page });
 
+async function getAuthStateWithLoginRedirect() {
+    const auth = await getAuthState();
+
+    if (auth.profile) {
+        redirectAfterLoginIfNeeded();
+    }
+
+    return auth;
+}
+
 const authPromise = page === 'lk'
     ? undefined
-    : registerPreloaderTask(getAuthState());
+    : registerPreloaderTask(getAuthStateWithLoginRedirect());
 
 initResponsiveScale();
 initPageScroll();
@@ -83,7 +93,7 @@ mountLayout(
 if (lkRoot) {
     ReactDOM.createRoot(lkRoot).render(
         <React.StrictMode>
-            <App />
+            <ProfilePage />
         </React.StrictMode>
     );
 }
@@ -121,9 +131,17 @@ if (eventsRoot) {
 }
 
 if (adminRoot) {
-    ReactDOM.createRoot(adminRoot).render(
-        <React.StrictMode>
-            <AdminEvents authPromise={authPromise} />
-        </React.StrictMode>
-    );
+    const adminLoadTask = import('./pages/admin/AdminEvents.jsx')
+        .then(({ default: AdminEvents }) => {
+            ReactDOM.createRoot(adminRoot).render(
+                <React.StrictMode>
+                    <AdminEvents authPromise={authPromise} />
+                </React.StrictMode>
+            );
+        })
+        .catch(error => {
+            console.error('Не удалось загрузить админ-панель:', error);
+        });
+
+    registerPreloaderTask(adminLoadTask);
 }

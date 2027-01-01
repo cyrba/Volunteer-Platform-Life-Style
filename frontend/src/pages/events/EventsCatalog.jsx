@@ -9,6 +9,7 @@ import {
 } from '../../utils/preloader.js';
 import { getCurrentProfile } from '../../api/authApi.js';
 import { fetchEvents, joinEvent, leaveEvent } from '../../api/eventsApi.js';
+import { redirectToLogin } from '../../utils/navigation.js';
 import EventDetailsModal from '../../components/events/EventDetailsModal.jsx';
 import {
     eventMatchesSearch,
@@ -17,7 +18,6 @@ import {
 } from '../../utils/eventHelpers.js';
 
 const CARDS_PER_PAGE = 8;
-const LOGIN_URL = 'https://voltpu.ru/api/auth/tpu';
 
 function EventsCatalog({ authPromise }) {
     const [events, setEvents] = useState([]);
@@ -129,7 +129,9 @@ function EventsCatalog({ authPromise }) {
         if (!profile) {
             showNotice({
     text: 'Для записи на мероприятие необходимо авторизоваться!',
-    onClose: () => { window.location.href = LOGIN_URL; },
+    onClose: () => {
+        redirectToLogin();
+    },
 });
             return;
         }
@@ -155,7 +157,14 @@ function EventsCatalog({ authPromise }) {
             const updatedProfile = await getCurrentProfile();
 
             if (!updatedProfile) {
-                throw new Error('Сессия истекла. Войдите в аккаунт заново.');
+                setProfile(null);
+                showNotice({
+                    text: 'Сессия истекла. Войдите в аккаунт заново.',
+                    onClose: () => {
+                        redirectToLogin();
+                    },
+                });
+                return;
             }
 
             setProfile(updatedProfile);
@@ -190,6 +199,18 @@ function EventsCatalog({ authPromise }) {
 });
         } catch (error) {
             console.error('Ошибка записи на мероприятие:', error);
+
+            if (error?.status === 401) {
+                setProfile(null);
+                showNotice({
+                    text: error.message,
+                    onClose: () => {
+                        redirectToLogin();
+                    },
+                });
+                return;
+            }
+
             showNotice({ text: error.message || 'Не удалось изменить запись.' });
         } finally {
             setJoining(false);
@@ -205,7 +226,7 @@ function EventsCatalog({ authPromise }) {
         <>
             <div className="all-events">
                 <div className="main-events-return">
-                    <a className="main-return" href="index.html">
+                    <a className="main-return" href="/">
                         Главная
                     </a>
                     <img src="images/palka.svg" alt="Палка" />
@@ -221,6 +242,7 @@ function EventsCatalog({ authPromise }) {
                         type="text"
                         id="searchInput"
                         placeholder="Поиск мероприятия"
+                        aria-label="Поиск мероприятия"
                         autoComplete="off"
                         value={searchQuery}
                         onChange={handleSearchChange}
@@ -228,6 +250,7 @@ function EventsCatalog({ authPromise }) {
                     <button
                         type="button"
                         className="search-submit-btn"
+                        aria-label="Найти"
                         onClick={handleSearchSubmit}
                     >
                         <img
@@ -245,14 +268,18 @@ function EventsCatalog({ authPromise }) {
             />
 
             <div className="pagination">
-                <div className="pagination-controls">
+                <nav
+                    className="pagination-controls"
+                    aria-label="Пагинация"
+                >
                     <button
                         className="page-arrow"
                         id="prevPage"
                         type="button"
+                        aria-label="Предыдущая страница"
                         onClick={() => changePage(safeCurrentPage - 1)}
                     >
-                        <img src="images/left-arrow.svg" alt="Назад" />
+                        <img src="images/left-arrow.svg" alt="" />
                     </button>
 
                     {pageNumbers.map(page => (
@@ -263,6 +290,11 @@ function EventsCatalog({ authPromise }) {
                             }`}
                             data-page={page}
                             type="button"
+                            aria-current={
+                                page === safeCurrentPage
+                                    ? 'page'
+                                    : undefined
+                            }
                             onClick={() => changePage(page)}
                         >
                             {page}
@@ -273,11 +305,12 @@ function EventsCatalog({ authPromise }) {
                         className="page-arrow"
                         id="nextPage"
                         type="button"
+                        aria-label="Следующая страница"
                         onClick={() => changePage(safeCurrentPage + 1)}
                     >
-                        <img src="images/right-arrow.svg" alt="Вперёд" />
+                        <img src="images/right-arrow.svg" alt="" />
                     </button>
-                </div>
+                </nav>
             </div>
 
             {selectedEvent && createPortal(

@@ -33,9 +33,10 @@ function EventGridCard({ event, index = 0, onOpenEvent, onEditEvent }) {
                     <button
                         className="card-edit-btn"
                         type="button"
+                        aria-label="Редактировать мероприятие"
                         onClick={() => onEditEvent(event)}
                     >
-                        <img src="images/pencil.svg" alt="Редактировать" />
+                        <img src="images/pencil.svg" alt="" />
                     </button>
                 )}
             </div>
