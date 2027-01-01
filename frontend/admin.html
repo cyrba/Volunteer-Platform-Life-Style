@@ -1,33 +1,33 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Панель админа</title>
-  <link rel="icon" type="image/png" href="images/Icon.png">
-  <link rel="preload" href="./fonts/ALS_Sirius_Regular_0.95.otf" as="font" type="font/otf" crossorigin>
-  <link rel="preload" href="./fonts/ALS_Sirius_Bold_0.95.otf" as="font" type="font/otf" crossorigin>
-  <link rel="preload" as="image" href="images/download.png" fetchpriority="high">
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="/">
+    <title>Панель админа</title>
+    <link rel="preload" href="./fonts/ALS_Sirius_Regular_0.95.otf" as="font" type="font/otf" crossorigin>
+    <link rel="preload" href="./fonts/ALS_Sirius_Bold_0.95.otf" as="font" type="font/otf" crossorigin>
+    <link rel="preload" as="image" href="images/download.png" fetchpriority="high">
+    <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-  <div class="preloader" id="preloader" aria-hidden="true">
-    <div class="preloader-logo">
-      <img class="preloader-slice preloader-slice-yellow" src="images/download.png" alt="">
-      <img class="preloader-slice preloader-slice-top-right" src="images/download.png" alt="">
-      <img class="preloader-slice preloader-slice-right" src="images/download.png" alt="">
-      <img class="preloader-slice preloader-slice-bottom" src="images/download.png" alt="">
-      <img class="preloader-slice preloader-slice-leaf" src="images/download.png" alt="">
-      <img class="preloader-slice preloader-slice-top-left" src="images/download.png" alt="">
+    <div class="preloader" id="preloader" aria-hidden="true">
+        <div class="preloader-logo">
+            <img class="preloader-slice preloader-slice-yellow" src="images/download.png" alt="">
+            <img class="preloader-slice preloader-slice-top-right" src="images/download.png" alt="">
+            <img class="preloader-slice preloader-slice-right" src="images/download.png" alt="">
+            <img class="preloader-slice preloader-slice-bottom" src="images/download.png" alt="">
+            <img class="preloader-slice preloader-slice-leaf" src="images/download.png" alt="">
+            <img class="preloader-slice preloader-slice-top-left" src="images/download.png" alt="">
+        </div>
     </div>
-  </div>
-  <div id="header-root"></div>
-  <div class="container" id="admin-root"></div>
-  <div id="footer-root"></div>
 
-  <script type="module" src="./src/main.jsx"></script>
+    <div id="header-root"></div>
+    <main class="container" id="admin-root"></main>
+    <div id="footer-root"></div>
+    <script type="module" src="./src/main.jsx"></script>
 </body>
 
 </html>

@@ -4,12 +4,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="/">
     <title>Сайт волонтера</title>
-    <link rel="icon" type="image/png" href="images/Icon.png">
     <link rel="preload" href="./fonts/ALS_Sirius_Regular_0.95.otf" as="font" type="font/otf" crossorigin>
     <link rel="preload" href="./fonts/ALS_Sirius_Bold_0.95.otf" as="font" type="font/otf" crossorigin>
     <link rel="preload" as="image" href="images/download.png" fetchpriority="high">
     <link rel="stylesheet" href="style.css">
+    <script>
+        (function () {
+            try {
+                var returnKey = 'returnAfterLogin';
+                var target = window.sessionStorage.getItem(returnKey);
+                if (!target) return;
+                window.sessionStorage.removeItem(returnKey);
+                if (target === '/lk/' || target === 'lk.html') {
+                    window.location.replace('/lk/');
+                }
+            } catch (error) {
+                // sessionStorage может быть недоступен.
+            }
+        })();
+    </script>
 </head>
 
 <body>
@@ -23,12 +38,15 @@
             <img class="preloader-slice preloader-slice-top-left" src="images/download.png" alt="">
         </div>
     </div>
-      
+
     <div id="header-root"></div>
-    <div class="container">
+    <main class="container">
         <div class="main">
             <div class="hero-garland">
-                <img class="hero-line" src="images/line.svg" alt="">
+                <picture>
+                    <source media="(max-width: 600px)" srcset="images/swag.svg">
+                    <img class="hero-line" src="images/line.svg" alt="">
+                </picture>
                 <img
                     class="hero-plaque hero-plaque-1"
                     src="images/п1.svg"
@@ -47,14 +65,14 @@
             </div>
             <div class="main-content1">
                 <div class="main-content2">
-                    <h2 class="main-title">
+                    <h1 class="main-title">
                         Стиль Жизни <span class="TPU-text">ТПУ</span>
-                    </h2>
+                    </h1>
                     <p class="main-text">
                         Волонтерство — не просто <br>
                         помощь, это <span class="TPU-text">стиль жизни!</span>
                     </p>
-                    <a href="events.html" class="main-button">Записаться на мероприятие</a>
+                    <a href="/events/" class="main-button">Записаться на мероприятие</a>
                 </div>
                 <img src="images/orange.svg" alt="Апельсин" class="orange">
             </div>
@@ -87,7 +105,7 @@
             <h2 class="advantages-text1">Что даёт волонтерство?</h2>
             <div class="advantages-grid">
                 <div class="advantages-row row-1">
-                    <div class="advantage-item">Баллы ТПУ</div>
+                    <div class="advantage-item">Баллы волонтера</div>
                     <div class="advantage-item">Новые знакомства, друзей-единомышленников</div>
                 </div>
 
@@ -104,7 +122,7 @@
             <h2 class="advantages-bottom-title">Готов сделать первый шаг?</h2>
             <div id="home-advantages-root"></div>
         </div>
-    </div>
+    </main>
     <div id="footer-root"></div>
     <script type="module" src="./src/main.jsx"></script>
 </body>
