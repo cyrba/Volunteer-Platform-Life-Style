@@ -93,8 +93,7 @@
     }
 
     .event-chat-tooltip {
-        left: 56px;
-        bottom: 13px;
+        left: 62px;
         gap: 8px;
         padding: 6px 10px 6px 6px;
         border-radius: 5px;
@@ -263,7 +262,7 @@
         flex-direction: column;
         flex: 1;
         min-height: 0;
-        padding: 5%;
+        padding: 4%;
         overflow: hidden;
         box-sizing: border-box;
     }
@@ -273,7 +272,7 @@
         display: block;
         flex-shrink: 0;
         min-height: 16px;
-        margin: 0 0 4px 7px;
+        margin: 0;
         font-size: clamp(12px, 2.5vw, 14px);
         font-weight: 400;
         color: #000000;

@@ -41,8 +41,8 @@
 .event-chat-btn {
     box-sizing: border-box;
     position: absolute;
-    left: 20px;
-    bottom: 20px;
+    left: var(--event-chat-offset, 20px);
+    bottom: var(--event-chat-offset, 20px);
     z-index: 5;
     display: inline-flex;
     align-items: center;
@@ -76,15 +76,17 @@
 .event-chat-btn img {
     display: block;
     width: auto;
-    height: 28px;
+    height: var(--event-chat-size, 28px);
 }
 
 /* Всплывающая подсказка справа от кнопки чата */
 .event-chat-tooltip {
     box-sizing: border-box;
     position: absolute;
-    left: 58px;
-    bottom: 13px;
+    left: 64px;
+    bottom: calc(
+        var(--event-chat-offset, 20px) + var(--event-chat-size, 28px) / 2
+    );
     z-index: 6;
     display: inline-flex;
     align-items: center;
@@ -101,6 +103,7 @@
     white-space: nowrap;
     opacity: 0;
     visibility: hidden;
+    transform: translateY(50%);
     transform-origin: left center;
     pointer-events: none;
     transition: opacity 0.3s ease, visibility 0s linear 0.3s;
@@ -116,17 +119,17 @@
 @keyframes event-chat-tooltip-pop {
     0% {
         opacity: 0;
-        scale: 0.88;
+        transform: translateY(50%) scale(0.88);
     }
 
     60% {
         opacity: 1;
-        scale: 1.06;
+        transform: translateY(50%) scale(1.06);
     }
 
     100% {
         opacity: 1;
-        scale: 1;
+        transform: translateY(50%) scale(1);
     }
 }
 
@@ -169,6 +172,8 @@
 }
 
 .modal-form.modal-form-has-chat {
+    --event-chat-offset: 20px;
+    --event-chat-size: 28px;
     padding-bottom: 64px;
 }
 
@@ -466,7 +471,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     min-height: 1px;
     min-width: 0;
 
-    margin: 10px 0 12px;
+    margin: 0;
     padding: 0;
 
     background-color: #E2E2E2;

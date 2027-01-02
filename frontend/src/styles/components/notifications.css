@@ -104,3 +104,33 @@
     background: #FF7729;
     color: #FFFFFF;
 }
+
+@media screen and (max-width: 600px) {
+    .notice-card {
+        width: min(320px, calc(100vw - 48px));
+        margin-top: 60px;
+        padding: 16px 16px 14px;
+        border-radius: 14px;
+    }
+
+    .notice-text {
+        margin-bottom: 14px;
+        font-size: 14px;
+    }
+
+    .notice-footer {
+        gap: 10px;
+    }
+
+    .notice-ok,
+    .notice-cancel {
+        min-width: 0;
+        padding: 8px 14px;
+        border-radius: 10px;
+        font-size: 13px;
+    }
+
+    .notice-time {
+        font-size: 12px;
+    }
+}
