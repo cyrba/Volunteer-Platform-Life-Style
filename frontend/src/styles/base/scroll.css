@@ -20,11 +20,23 @@ html {
 
 /* отступ для заголовка страницы мероприятий */
 #event-title {
-    scroll-margin-top: 250px !important;
+    scroll-margin-top: 250px;
 }
 
 /* отступ для блока моих заявок */
 #my-event {
     scroll-margin-top: 130px;
 
+}
+
+/* мобильный отступ: высота фиксированной шапки + 28px до заголовка */
+@media screen and (max-width: 600px) {
+    #event,
+    #about-us,
+    #advantages,
+    #my-applications,
+    #event-title,
+    #my-event {
+        scroll-margin-top: calc(var(--mobile-header-height, 101px) + 28px);
+    }
 }

@@ -356,15 +356,6 @@
         margin: 0;
     }
 
-    #advantages {
-        scroll-margin-top: 85px;
-    }
-
-    #my-applications {
-        /* 67px fixed mobile header + 30px gap */
-        scroll-margin-top: 97px;
-    }
-
     .advantage-item::before {
         display: none;
         content: none;

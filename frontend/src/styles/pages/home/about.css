@@ -39,6 +39,10 @@
     font-size: 35px;
 }
 
+.about-link {
+    text-decoration: underline;
+}
+
 .about-text2{
     margin-top: 35px;
     font-size: 27px;
