@@ -3,6 +3,7 @@
 @media screen and (max-width: 600px) {
     :root {
         --mobile-header-height: 101px;
+        --mobile-header-height-collapsed: 72px;
     }
 
     /* ШАПКА */
@@ -21,6 +22,7 @@
         height: var(--mobile-header-height);
         width: 100%;
         box-shadow: 0 1px 15px rgba(0, 0, 0, 0.12);
+        transition: height 0.35s ease;
     }
 
     /* внутренний контейнер шапки:
@@ -41,6 +43,7 @@
         column-gap: 12px;
         transform: none;
         box-sizing: border-box;
+        transition: height 0.35s ease, padding-top 0.35s ease, grid-template-rows 0.35s ease, row-gap 0.35s ease;
     }
 
     /* разделительная линия: 18px до логотипа, навигация — между линией и верхом */
@@ -53,6 +56,7 @@
         height: 1px;
         background-color: #E2E2E2;
         pointer-events: none;
+        transition: transform 0.35s ease, opacity 0.3s ease;
     }
 
     .header-vector {
@@ -70,13 +74,10 @@
         z-index: auto;
         pointer-events: auto;
         justify-content: flex-start;
-    }
-
-    /* не прячем иконку VK при прокрутке на мобильном */
-    header.scrolled .VK-header {
-        transform: none;
+        transform: translateY(0);
         opacity: 1;
-        pointer-events: auto;
+        visibility: visible;
+        transition: transform 0.35s ease, opacity 0.35s ease, visibility 0s linear 0s;
     }
 
     .VK-header img {
@@ -97,6 +98,10 @@
         font-size: 10px;
         line-height: 1.2;
         white-space: nowrap;
+        transform: translateY(0);
+        opacity: 1;
+        visibility: visible;
+        transition: transform 0.35s ease, opacity 0.35s ease, visibility 0s linear 0s;
     }
 
     /* группа логотипа в нижней строке */
@@ -181,6 +186,32 @@
         padding: 6px 12px;
         background-color: #009E49;
         color: #FFFFFF;
+    }
+
+    /* свёрнутая шапка при прокрутке вниз: скрываем верхнюю строку и линию */
+    header.scrolled {
+        height: var(--mobile-header-height-collapsed);
+    }
+
+    header.scrolled .header-inner {
+        height: var(--mobile-header-height-collapsed);
+        padding-top: 18px;
+        grid-template-rows: 0px 36px;
+        row-gap: 0px;
+    }
+
+    header.scrolled .header-inner::after {
+        transform: translateY(-28px);
+        opacity: 0;
+    }
+
+    header.scrolled .VK-header,
+    header.scrolled nav {
+        transform: translateY(-28px);
+        opacity: 0;
+        pointer-events: none;
+        visibility: hidden;
+        transition: transform 0.35s ease, opacity 0.35s ease, visibility 0s linear 0.35s;
     }
 }
 

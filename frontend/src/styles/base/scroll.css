@@ -29,7 +29,7 @@ html {
 
 }
 
-/* мобильный отступ: высота фиксированной шапки + 28px до заголовка */
+/* мобильный отступ: высота свёрнутой фиксированной шапки + 28px до заголовка */
 @media screen and (max-width: 600px) {
     #event,
     #about-us,
@@ -37,6 +37,6 @@ html {
     #my-applications,
     #event-title,
     #my-event {
-        scroll-margin-top: calc(var(--mobile-header-height, 101px) + 28px);
+        scroll-margin-top: calc(var(--mobile-header-height-collapsed, 72px) + 28px);
     }
 }
